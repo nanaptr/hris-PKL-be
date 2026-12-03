@@ -1,0 +1,80 @@
+# Stage 1: Build stage
+FROM dunglas/frankenphp:1.4-builder-php8.2.27 AS builder
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    apt-utils \
+    curl \
+    wget \
+    vim \
+    git \
+    unzip \
+    ca-certificates \
+    libsodium-dev \
+    libbrotli-dev \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+COPY composer.json composer.lock ./
+
+RUN composer install --prefer-dist --no-scripts --no-progress --no-interaction \
+    && composer clear-cache
+
+COPY . .
+
+COPY ./.docker/php/php.ini /usr/local/etc/php/
+COPY ./.docker/octane/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+RUN composer dump-autoload --optimize \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+# Stage 2: Production stage
+FROM dunglas/frankenphp:1.4-php8.2.27
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    supervisor \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+
+RUN install-php-extensions \
+    bz2 \
+    pcntl \
+    mbstring \
+    bcmath \
+    sockets \
+    pgsql \
+    pdo_pgsql \
+    opcache \
+    exif \
+    pdo_mysql \
+    zip \
+    uv \
+    vips \
+    intl \
+    gd \
+    redis \
+    rdkafka \
+    memcached \
+    igbinary \
+    ldap \
+    && apt-get -y autoremove \
+    && apt-get clean \
+    && docker-php-source delete \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* \
+    && rm /var/log/lastlog /var/log/faillog
+
+COPY --from=builder /usr/local/etc/php /usr/local/etc/php
+COPY --from=builder /etc/supervisor/conf.d/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY --from=builder /var/www/html /var/www/html
+
+WORKDIR /var/www/html
+
+RUN ln -snf /usr/share/zoneinfo/Asia/Jakarta /etc/localtime \
+    && echo Asia/Jakarta > /etc/timezone
+
+EXPOSE 80 8000 443
+
+CMD ["/usr/bin/supervisord", "-n", "-c",  "/etc/supervisor/conf.d/supervisord.conf"]

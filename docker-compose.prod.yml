@@ -1,0 +1,29 @@
+version: '3.9'
+services:
+  hr-backend:
+    container_name: hr-backend
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    volumes:
+      - ./app:/var/www/html/app
+      - ./bootstrap:/var/www/html/bootstrap
+      - ./config:/var/www/html/config
+      - ./database:/var/www/html/database
+      - ./public:/var/www/html/public
+      - ./resources:/var/www/html/resources
+      - ./routes:/var/www/html/routes
+      - ./storage:/var/www/html/storage
+      - ./tests:/var/www/html/tests
+      - ./.env:/var/www/html/.env
+      - ./composer.json:/var/www/html/composer.json
+      - ./composer.lock:/var/www/html/composer.lock
+      - ./artisan:/var/www/html/artisan
+    ports:
+      - 8090:8000
+    networks:
+      - hr-network
+
+networks:
+  hr-network:
+    driver: bridge
